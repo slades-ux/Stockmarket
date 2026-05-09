@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user-specific preferences and watchlist",
+      "type": "object",
+      "properties": {
+        "watchlist": {
+          "type": "array",
+          "description": "List of stock symbols in the user's watchlist",
+          "items": { "type": "string" }
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["watchlist"]
+    },
+    "Alert": {
+      "title": "Price Alert",
+      "description": "A notification trigger for stock price movements",
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string" },
+        "price": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["symbol", "price", "active", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data"
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": "Alert",
+      "description": "Individual price alerts for the user"
+    }
+  }
+}

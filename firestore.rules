@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Path Variable Hardening & Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['watchlist', 'updatedAt']) 
+        && data.keys().size() == 2
+        && data.watchlist is list
+        && data.watchlist.size() <= 100
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAlert(data) {
+      return data.keys().hasAll(['symbol', 'price', 'active', 'createdAt'])
+        && data.keys().size() == 4
+        && data.symbol is string && data.symbol.size() > 0 && data.symbol.size() <= 10
+        && data.price is number && data.price > 0
+        && data.active is bool
+        && data.createdAt == request.time;
+    }
+
+    // --- Match Blocks ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) 
+        && isValidUser(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['watchlist', 'updatedAt']);
+      
+      match /alerts/{alertId} {
+        allow list, get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(alertId) && isValidAlert(incoming());
+        allow update: if isOwner(userId)
+          && isValidAlert(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['price', 'active', 'symbol']); 
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
